@@ -16,8 +16,8 @@ public final class AABBUtils {
 
     public static float getMinDistance(AABBf a, AffineTransform3D transformA, AABBf b, AffineTransform3D transformB) {
         return getMinDistance(
-                transformed(a, TEMP_AABB_1.get(), transformA),
-                transformed(b, TEMP_AABB_2.get(), transformB)
+                transformed(a, new AABBf(), transformA),
+                transformed(b, new AABBf(), transformB)
         );
     }
 
@@ -87,23 +87,17 @@ public final class AABBUtils {
                 .setMax((float) maxX, (float) maxY, (float) maxZ);
     }
 
-    private static final ThreadLocal<AABBf> TEMP_AABB_1 = new ThreadLocal<AABBf>() {
-        @Override
-        protected AABBf initialValue() {
-            return new AABBf();
-        }
-    };
-    private static final ThreadLocal<AABBf> TEMP_AABB_2 = new ThreadLocal<AABBf>() {
-        @Override
-        protected AABBf initialValue() {
-            return new AABBf();
-        }
-    };
+    // The scratch boxes are allocated per call rather than kept in a
+    // ThreadLocal: these tests run in the inner loop of tree-against-tree
+    // collision detection, on pool threads whose ThreadLocal maps hold many
+    // entries, and the lookup (ThreadLocalMap.getEntryAfterMiss) cost more
+    // than the test - 29% of an rscomponents generative run's CPU. Six floats
+    // each, short-lived, and often scalar-replaced by the JIT.
 
     public static boolean test(AABBf a, AffineTransform3D transformA, AABBf b, AffineTransform3D transformB, BiPredicate<AABBf, AABBf> test) {
         return test.test(
-                transformed(a, TEMP_AABB_1.get(), transformA),
-                transformed(b, TEMP_AABB_2.get(), transformB)
+                transformed(a, new AABBf(), transformA),
+                transformed(b, new AABBf(), transformB)
         );
     }
 
@@ -114,7 +108,7 @@ public final class AABBUtils {
     public static boolean test(AABBf a, AABBf b, AffineTransform3D transformB, BiPredicate<AABBf, AABBf> test) {
         return test.test(
                 a,
-                transformed(b, TEMP_AABB_2.get(), transformB)
+                transformed(b, new AABBf(), transformB)
         );
     }
 
