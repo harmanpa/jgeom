@@ -3,6 +3,7 @@ package math.geom3d.io;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import math.geom3d.Point3D;
@@ -62,6 +63,31 @@ public final class MinimumTranslation {
      * along which the two do not overlap at all
      */
     public static MinimumTranslation between(List<Triangle3D> a, List<Triangle3D> b) {
+        return between(a, b, Double.NEGATIVE_INFINITY);
+    }
+
+    /**
+     * As {@link #between(List, List)}, for a caller that only needs to know
+     * whether the depth exceeds {@code enough}: the search stops at the first
+     * direction along which the two overlap by no more than that.
+     * <p>
+     * Every direction's push is an upper bound on the depth, so once one is
+     * within {@code enough} the depth cannot exceed it, and trying the
+     * thousands of directions left changes nothing a comparison with
+     * {@code enough} would see. Two parts that merely touch - the commonest
+     * collision there is, and the one a clash tolerance exists for - are
+     * settled by the first face normal across the contact instead of by every
+     * direction both meshes offer. Where the depth does exceed {@code enough}
+     * every direction is tried, as without it, so the depth then reported is
+     * exact.
+     *
+     * @param a A set of triangles
+     * @param b A set of triangles
+     * @param enough Depth at or below which the answer need not be exact
+     * @return The translation; its depth is at most {@code enough} if the
+     * search stopped early, and the true depth otherwise
+     */
+    public static MinimumTranslation between(List<Triangle3D> a, List<Triangle3D> b, double enough) {
         Point3D[] pointsA = points(a);
         Point3D[] pointsB = points(b);
         if (pointsA.length == 0 || pointsB.length == 0) {
@@ -86,6 +112,9 @@ public final class MinimumTranslation {
                 leastPush = push;
                 // Whichever way out is shorter
                 leastDirection = along <= against ? direction : direction.opposite();
+                if (leastPush <= enough) {
+                    break;
+                }
             }
         }
         return leastPush == Double.MAX_VALUE
@@ -138,15 +167,19 @@ public final class MinimumTranslation {
         return new double[]{min, max};
     }
 
+    /**
+     * The distinct vertices. A vertex of a closed mesh is shared by about six
+     * triangles, and every point is projected onto every direction, so
+     * dropping the repeats once here saves most of the work done per
+     * direction. A near-duplicate that slips through costs only its share of
+     * that work.
+     */
     private static Point3D[] points(List<Triangle3D> triangles) {
-        Point3D[] points = new Point3D[triangles.size() * 3];
-        int i = 0;
+        Set<Point3D> points = new LinkedHashSet<>(triangles.size() * 2);
         for (Triangle3D triangle : triangles) {
-            for (Point3D vertex : triangle.getVertices()) {
-                points[i++] = vertex;
-            }
+            points.addAll(Arrays.asList(triangle.getVertices()));
         }
-        return points;
+        return points.toArray(new Point3D[0]);
     }
 
     /**

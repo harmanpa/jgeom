@@ -150,6 +150,37 @@ public class MinimumTranslationTest {
     }
 
     @Test
+    public void boundedStopsOnceWithinEnough() throws QuickHullException {
+        // Overlapping by 0.001 along X: within an allowance of 0.01, so the
+        // answer only has to say "no deeper than that"
+        MinimumTranslation mt = MinimumTranslation.between(cube(), moved(cube(), 1.999, 0, 0), 0.01);
+        assertTrue(mt.getDepth() <= 0.01);
+        assertEquals(0.001, MinimumTranslation.between(cube(), moved(cube(), 1.999, 0, 0)).getDepth(), EPS);
+    }
+
+    @Test
+    public void boundedIsExactBeyondEnough() throws QuickHullException {
+        // Deeper than the allowance, so every direction is tried and the depth
+        // reported is the same as without one
+        List<Triangle3D> b = moved(cube(), 1.3, 0.7, 0.5);
+        assertEquals(MinimumTranslation.between(cube(), b).getDepth(),
+                MinimumTranslation.between(cube(), b, 0.5).getDepth(), EPS);
+        assertEquals(6.0, MinimumTranslation.between(cube(10.0, 10.0, 10.0), cube(), 1e-6).getDepth(), EPS);
+    }
+
+    @Test
+    public void boundedAgreesOnTheComparison() throws QuickHullException {
+        // Whatever the offset, depth > enough comes out the same either way
+        double enough = 0.25;
+        for (double offset = 2.0; offset >= 0.0; offset -= 0.05) {
+            List<Triangle3D> b = moved(cube(), offset, 0.1, -0.2);
+            assertEquals("offset " + offset,
+                    MinimumTranslation.between(cube(), b).getDepth() > enough,
+                    MinimumTranslation.between(cube(), b, enough).getDepth() > enough);
+        }
+    }
+
+    @Test
     public void emptySetsDoNotOverlap() throws QuickHullException {
         assertFalse(MinimumTranslation.between(List.of(), cube()).isOverlapping());
         assertFalse(MinimumTranslation.between(cube(), List.of()).isOverlapping());
